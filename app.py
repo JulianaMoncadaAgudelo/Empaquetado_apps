@@ -1,57 +1,25 @@
 from flask import Flask, render_template, request, redirect, url_for, flash, jsonify
-from flask_sqlalchemy import SQLAlchemy
-from flask_login import LoginManager, UserMixin, login_user, login_required, logout_user, current_user
-from werkzeug.security import generate_password_hash, check_password_hash
+from flask_login import login_user, login_required, logout_user, current_user
 from datetime import datetime
 from decimal import Decimal
-import os
+
+from config import Config
+from extensions import db, login_manager
+from models import Usuario, UserStory, Task
 from services.ai_service import AIService
+from schemas import UserStorySchema, UserStorySchemas, TaskSchema, TaskSchemas
 
 app = Flask(__name__)
-app.config['SECRET_KEY'] = 'tu-clave-secreta-aqui-cambiar-en-produccion'
-app.config['SQLALCHEMY_DATABASE_URI'] = 'sqlite:///tareas.db'
-app.config['SQLALCHEMY_TRACK_MODIFICATIONS'] = False
+app.config.from_object(Config)
 
-db = SQLAlchemy(app)
-login_manager = LoginManager()
+db.init_app(app)
 login_manager.init_app(app)
 login_manager.login_view = 'login'
 login_manager.login_message = 'Por favor, inicia sesión para acceder a esta página.'
 
-# Inicializar servicio de IA
-# Usar el modelo disponible (gemma3:1b) o cambiar a llama3.2 si está disponible
+# Inicializar servicio de IA (gemma3:1b o llama3.2 según disponibilidad)
 ai_service = AIService(model="gemma3:1b")
 
-# Modelos
-class Usuario(UserMixin, db.Model):
-    id = db.Column(db.Integer, primary_key=True)
-    nombre = db.Column(db.String(100), nullable=False)
-    email = db.Column(db.String(100), unique=True, nullable=False)
-    password_hash = db.Column(db.String(255), nullable=False)
-    es_admin = db.Column(db.Boolean, default=False)
-    fecha_creacion = db.Column(db.DateTime, default=datetime.utcnow)
-
-    def set_password(self, password):
-        self.password_hash = generate_password_hash(password)
-
-    def check_password(self, password):
-        return check_password_hash(self.password_hash, password)
-
-class Tarea(db.Model):
-    id = db.Column(db.Integer, primary_key=True)
-    title = db.Column(db.String(200), nullable=False)
-    description = db.Column(db.Text)
-    priority = db.Column(db.String(20), default='media')  # baja, media, alta, bloqueante
-    effort_hours = db.Column(db.Numeric(10, 2), nullable=True)  # número decimal
-    status = db.Column(db.String(20), default='pendiente')  # pendiente, en_progreso, en_revision, completada
-    assigned_to = db.Column(db.String(100), nullable=True)  # string, persona del equipo
-    category = db.Column(db.String(50), nullable=True)  # Frontend, Backend, Testing, Infra, etc.
-    risk_analysis = db.Column(db.Text, nullable=True)  # Análisis de riesgos
-    risk_mitigation = db.Column(db.Text, nullable=True)  # Plan de mitigación de riesgos
-    creador_id = db.Column(db.Integer, db.ForeignKey('usuario.id'), nullable=False)
-    fecha_creacion = db.Column(db.DateTime, default=datetime.utcnow)
-
-    creador = db.relationship('Usuario', foreign_keys=[creador_id], backref='tareas_creadas')
 
 @login_manager.user_loader
 def load_user(user_id):
@@ -124,10 +92,10 @@ def logout():
 @login_required
 def dashboard():
     if current_user.es_admin:
-        tareas = Tarea.query.order_by(Tarea.fecha_creacion.desc()).all()
+        tareas = Task.query.order_by(Task.created_at.desc()).all()
     else:
         # Filtrar por assigned_to (string) que coincida con el nombre del usuario
-        tareas = Tarea.query.filter(Tarea.assigned_to == current_user.nombre).order_by(Tarea.fecha_creacion.desc()).all()
+        tareas = Task.query.filter(Task.assigned_to == current_user.nombre).order_by(Task.created_at.desc()).all()
     
     usuarios = Usuario.query.all() if current_user.es_admin else []
     
@@ -157,7 +125,7 @@ def nueva_tarea():
         risk_analysis = request.form.get('risk_analysis', '').strip()
         risk_mitigation = request.form.get('risk_mitigation', '').strip()
         
-        tarea = Tarea(
+        tarea = Task(
             title=title,
             description=description,
             priority=priority,
@@ -179,10 +147,10 @@ def nueva_tarea():
     usuarios = Usuario.query.all() if current_user.es_admin else [current_user]
     return render_template('nueva_tarea.html', usuarios=usuarios)
 
-@app.route('/tareas/<int:tarea_id>/editar', methods=['GET', 'POST'])
+@app.route('/tareas/<int:task_id>/editar', methods=['GET', 'POST'])
 @login_required
-def editar_tarea(tarea_id):
-    tarea = Tarea.query.get_or_404(tarea_id)
+def editar_tarea(task_id):
+    tarea = Task.query.get_or_404(task_id)
     
     # Verificar permisos
     if not current_user.es_admin and tarea.creador_id != current_user.id:
@@ -212,10 +180,10 @@ def editar_tarea(tarea_id):
     usuarios = Usuario.query.all() if current_user.es_admin else [current_user]
     return render_template('editar_tarea.html', tarea=tarea, usuarios=usuarios)
 
-@app.route('/tareas/<int:tarea_id>/eliminar', methods=['POST'])
+@app.route('/tareas/<int:task_id>/eliminar', methods=['POST'])
 @login_required
-def eliminar_tarea(tarea_id):
-    tarea = Tarea.query.get_or_404(tarea_id)
+def eliminar_tarea(task_id):
+    tarea = Task.query.get_or_404(task_id)
     
     # Verificar permisos
     if not current_user.es_admin and tarea.creador_id != current_user.id:
@@ -227,10 +195,10 @@ def eliminar_tarea(tarea_id):
     flash('Tarea eliminada exitosamente', 'success')
     return redirect(url_for('dashboard'))
 
-@app.route('/tareas/<int:tarea_id>/cambiar_estado', methods=['POST'])
+@app.route('/tareas/<int:task_id>/cambiar_estado', methods=['POST'])
 @login_required
-def cambiar_estado_tarea(tarea_id):
-    tarea = Tarea.query.get_or_404(tarea_id)
+def cambiar_estado_tarea(task_id):
+    tarea = Task.query.get_or_404(task_id)
     nuevo_status = request.json.get('status')
     
     if nuevo_status in ['pendiente', 'en_progreso', 'en_revision', 'completada']:
@@ -279,7 +247,7 @@ def nuevo_usuario():
     
     return render_template('nuevo_usuario.html')
 
-# API REST Endpoints para Tareas
+# API REST Endpoints para Tasks
 @app.route('/tasks', methods=['POST'])
 @login_required
 def create_task():
@@ -290,7 +258,7 @@ def create_task():
         if not data or not data.get('title'):
             return jsonify({'error': 'El campo title es requerido'}), 400
         
-        tarea = Tarea(
+        tarea = Task(
             title=data.get('title'),
             description=data.get('description'),
             priority=data.get('priority', 'media'),
@@ -325,7 +293,7 @@ def create_task():
             'category': tarea.category,
             'risk_analysis': tarea.risk_analysis,
             'risk_mitigation': tarea.risk_mitigation,
-            'fecha_creacion': tarea.fecha_creacion.isoformat()
+            'created_at': tarea.created_at.isoformat()
         }), 201
         
     except Exception as e:
@@ -339,11 +307,11 @@ def get_all_tasks():
     try:
         # Los administradores ven todas las tareas, los usuarios solo las asignadas a ellos
         if current_user.es_admin:
-            tareas = Tarea.query.order_by(Tarea.fecha_creacion.desc()).all()
+            tareas = Task.query.order_by(Task.created_at.desc()).all()
         else:
-            tareas = Tarea.query.filter(
-                Tarea.assigned_to == current_user.nombre
-            ).order_by(Tarea.fecha_creacion.desc()).all()
+            tareas = Task.query.filter(
+                Task.assigned_to == current_user.nombre
+            ).order_by(Task.created_at.desc()).all()
         
         tasks_list = []
         for tarea in tareas:
@@ -358,7 +326,7 @@ def get_all_tasks():
                 'category': tarea.category,
                 'risk_analysis': tarea.risk_analysis,
                 'risk_mitigation': tarea.risk_mitigation,
-                'fecha_creacion': tarea.fecha_creacion.isoformat()
+                'created_at': tarea.created_at.isoformat()
             })
         
         return jsonify({
@@ -374,7 +342,7 @@ def get_all_tasks():
 def get_task(task_id):
     """Obtener una tarea específica (GET /tasks/<id>)"""
     try:
-        tarea = Tarea.query.get_or_404(task_id)
+        tarea = Task.query.get_or_404(task_id)
         
         # Verificar permisos: admin o usuario asignado o creador
         if not current_user.es_admin and tarea.assigned_to != current_user.nombre and tarea.creador_id != current_user.id:
@@ -391,7 +359,7 @@ def get_task(task_id):
             'category': tarea.category,
             'risk_analysis': tarea.risk_analysis,
             'risk_mitigation': tarea.risk_mitigation,
-            'fecha_creacion': tarea.fecha_creacion.isoformat()
+            'created_at': tarea.created_at.isoformat()
         }), 200
         
     except Exception as e:
@@ -402,7 +370,7 @@ def get_task(task_id):
 def update_task(task_id):
     """Actualizar una tarea (PUT /tasks/<id>)"""
     try:
-        tarea = Tarea.query.get_or_404(task_id)
+        tarea = Task.query.get_or_404(task_id)
         
         # Verificar permisos: admin o creador
         if not current_user.es_admin and tarea.creador_id != current_user.id:
@@ -458,7 +426,7 @@ def update_task(task_id):
             'category': tarea.category,
             'risk_analysis': tarea.risk_analysis,
             'risk_mitigation': tarea.risk_mitigation,
-            'fecha_creacion': tarea.fecha_creacion.isoformat()
+            'created_at': tarea.created_at.isoformat()
         }), 200
         
     except Exception as e:
@@ -470,7 +438,7 @@ def update_task(task_id):
 def delete_task(task_id):
     """Eliminar una tarea (DELETE /tasks/<id>)"""
     try:
-        tarea = Tarea.query.get_or_404(task_id)
+        tarea = Task.query.get_or_404(task_id)
         
         # Verificar permisos: admin o creador
         if not current_user.es_admin and tarea.creador_id != current_user.id:
@@ -480,7 +448,7 @@ def delete_task(task_id):
         db.session.commit()
         
         return jsonify({
-            'message': 'Tarea eliminada exitosamente',
+            'message': 'Task eliminada exitosamente',
             'id': task_id
         }), 200
         
@@ -637,6 +605,118 @@ def ai_audit_task():
         
     except Exception as e:
         return jsonify({'error': str(e)}), 500
+
+# Endpoints MVC para User Stories
+@app.route('/user-stories', methods=['GET'])
+@login_required
+def user_stories():
+    """
+    GET /user-stories: Devuelve HTML con listado de historias de usuario
+    y textarea para escribir prompt para generar nuevas historias.
+    """
+    user_stories_list = UserStory.query.order_by(UserStory.created_at.desc()).all()
+    return render_template('user-stories.html', user_stories=user_stories_list)
+
+@app.route('/user-stories', methods=['POST'])
+@login_required
+def create_user_story():
+    """
+    POST /user-stories: Genera una historia de usuario completa usando IA
+    desde un prompt y la almacena en base de datos.
+    """
+    try:
+        prompt = request.form.get('prompt', '').strip()
+        
+        if not prompt:
+            flash('El prompt es requerido', 'error')
+            return redirect(url_for('user_stories'))
+        
+        # Generar historia de usuario usando IA
+        user_story_data = ai_service.generate_user_story(prompt)
+        
+        # Crear objeto UserStory
+        user_story = UserStory(
+            project=user_story_data.get('project', 'Proyecto sin nombre'),
+            role=user_story_data.get('role', 'Usuario'),
+            goal=user_story_data.get('goal', ''),
+            reason=user_story_data.get('reason', ''),
+            description=user_story_data.get('description', ''),
+            priority=user_story_data.get('priority', 'media'),
+            story_points=user_story_data.get('story_points'),
+            effort_hours=Decimal(str(user_story_data.get('effort_hours'))) if user_story_data.get('effort_hours') else None
+        )
+        
+        db.session.add(user_story)
+        db.session.commit()
+        
+        flash('Historia de usuario generada exitosamente', 'success')
+        return redirect(url_for('user_stories'))
+        
+    except Exception as e:
+        db.session.rollback()
+        flash(f'Error al generar historia de usuario: {str(e)}', 'error')
+        return redirect(url_for('user_stories'))
+
+@app.route('/user-stories/<int:user_story_id>/generate-tasks', methods=['POST'])
+@login_required
+def generate_tasks_from_user_story(user_story_id):
+    """
+    POST /user-stories/{id}/generate-tasks: Genera tareas para una historia de usuario
+    usando IA y las almacena en base de datos asociadas a la historia.
+    """
+    try:
+        user_story = UserStory.query.get_or_404(user_story_id)
+        
+        # Convertir UserStory a diccionario para el servicio de IA
+        user_story_dict = {
+            'project': user_story.project,
+            'role': user_story.role,
+            'goal': user_story.goal,
+            'reason': user_story.reason,
+            'description': user_story.description,
+            'priority': user_story.priority,
+            'story_points': user_story.story_points
+        }
+        
+        # Generar tareas usando IA
+        tasks_data = ai_service.generate_tasks_from_user_story(user_story_dict)
+        
+        # Crear objetos Task
+        created_tasks = []
+        for task_data in tasks_data:
+            tarea = Task(
+                title=task_data.get('title', 'Task sin título'),
+                description=task_data.get('description', ''),
+                priority=task_data.get('priority', 'media'),
+                effort_hours=Decimal(str(task_data.get('effort_hours'))) if task_data.get('effort_hours') else None,
+                status=task_data.get('status', 'pendiente'),
+                category=task_data.get('category'),
+                user_story_id=user_story.id,
+                creador_id=current_user.id
+            )
+            db.session.add(tarea)
+            created_tasks.append(tarea)
+        
+        db.session.commit()
+        
+        flash(f'Se generaron {len(created_tasks)} tareas exitosamente', 'success')
+        return redirect(url_for('user_story_tasks', user_story_id=user_story_id))
+        
+    except Exception as e:
+        db.session.rollback()
+        flash(f'Error al generar tareas: {str(e)}', 'error')
+        return redirect(url_for('user_stories'))
+
+@app.route('/user-stories/<int:user_story_id>/tasks', methods=['GET'])
+@login_required
+def user_story_tasks(user_story_id):
+    """
+    GET /user-stories/{id}/tasks: Muestra las tareas asociadas a una historia de usuario.
+    """
+    user_story = UserStory.query.get_or_404(user_story_id)
+    tareas = Task.query.filter_by(user_story_id=user_story_id).order_by(Task.created_at.desc()).all()
+    
+    return render_template('tasks.html', user_story=user_story, tareas=tareas)
 
 # Inicializar base de datos
 def init_db():

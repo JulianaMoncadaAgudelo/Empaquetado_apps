@@ -1,0 +1,85 @@
+{% extends "base.html" %}
+
+{% block title %}Historias de Usuario - Sistema de Tareas{% endblock %}
+
+{% block content %}
+<div class="container py-4">
+    <div class="mb-4">
+        <h1 class="h2"><i class="fas fa-book me-2"></i>Historias de Usuario</h1>
+        <p class="text-muted mb-0">Gestiona y genera historias de usuario usando IA</p>
+    </div>
+
+    <!-- Formulario para generar nueva historia de usuario (Bootstrap) -->
+    <div class="card shadow-sm mb-4">
+        <div class="card-header bg-primary text-white">
+            <h2 class="h5 mb-0"><i class="fas fa-magic me-2"></i>Generar Nueva Historia de Usuario</h2>
+        </div>
+        <div class="card-body">
+            <form method="POST" action="{{ url_for('create_user_story') }}">
+                <div class="mb-3">
+                    <label for="prompt" class="form-label">
+                        <i class="fas fa-comment-alt me-1"></i>Describe la funcionalidad que deseas implementar:
+                    </label>
+                    <textarea id="prompt" name="prompt" rows="5" class="form-control"
+                        placeholder="Ejemplo: Como usuario, quiero poder iniciar sesión en la aplicación para acceder a mis datos personales..."
+                        required></textarea>
+                    <div class="form-text">Describe la funcionalidad y la IA generará una historia de usuario completa
+                        con todos los campos necesarios.</div>
+                </div>
+                <button type="submit" class="btn btn-primary">
+                    <i class="fas fa-sparkles me-1"></i>Generar Historia de Usuario con IA
+                </button>
+            </form>
+        </div>
+    </div>
+
+    <!-- Listado de historias de usuario (Bootstrap grid y cards) -->
+    <h2 class="h5 mb-3"><i class="fas fa-list me-2"></i>Historias de Usuario Existentes</h2>
+    {% if user_stories %}
+    <div class="row g-3">
+        {% for story in user_stories %}
+        <div class="col-12 col-md-6 col-lg-4">
+            <div class="card h-100 shadow-sm">
+                <div class="card-header d-flex justify-content-between align-items-center">
+                    <h3 class="h6 mb-0">{{ story.project }}</h3>
+                    <span
+                        class="badge bg-{% if story.priority == 'alta' or story.priority == 'bloqueante' %}danger{% elif story.priority == 'media' %}warning{% else %}secondary{% endif %}">{{
+                        story.priority|upper }}</span>
+                </div>
+                <div class="card-body">
+                    <div class="bg-light rounded p-2 mb-2 small">
+                        <p class="mb-1"><strong>Como</strong> <em>{{ story.role }}</em>,</p>
+                        <p class="mb-1"><strong>quiero</strong> {{ story.goal }}</p>
+                        <p class="mb-0"><strong>para</strong> {{ story.reason }}</p>
+                    </div>
+                    <p class="small text-muted">{{ story.description[:200] }}{% if story.description|length > 200
+                        %}...{% endif %}</p>
+                    <div class="d-flex flex-wrap gap-2 small text-muted">
+                        <span><i class="fas fa-star me-1"></i>{{ story.story_points or 'N/A' }} pts</span>
+                        <span><i class="fas fa-clock me-1"></i>{{ story.effort_hours or 'N/A' }} h</span>
+                        <span><i class="fas fa-calendar me-1"></i>{{ story.created_at.strftime('%d/%m/%Y') }}</span>
+                    </div>
+                </div>
+                <div class="card-footer bg-white border-0 pt-0 d-flex gap-2 flex-wrap">
+                    <form method="POST" action="{{ url_for('generate_tasks_from_user_story', user_story_id=story.id) }}"
+                        class="d-inline">
+                        <button type="submit" class="btn btn-success btn-sm"><i class="fas fa-tasks me-1"></i>Generar
+                            Tareas</button>
+                    </form>
+                    <a href="{{ url_for('user_story_tasks', user_story_id=story.id) }}" class="btn btn-info btn-sm"><i
+                            class="fas fa-eye me-1"></i>Ver Tareas</a>
+                </div>
+            </div>
+        </div>
+        {% endfor %}
+    </div>
+    {% else %}
+    <div class="card">
+        <div class="card-body text-center text-muted py-5">
+            <i class="fas fa-inbox fa-3x mb-3 opacity-50"></i>
+            <p class="mb-0">No hay historias de usuario aún. Genera una nueva usando el formulario de arriba.</p>
+        </div>
+    </div>
+    {% endif %}
+</div>
+{% endblock %}

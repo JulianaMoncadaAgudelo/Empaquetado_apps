@@ -1,437 +1,144 @@
-# Sistema de Gestión de Tareas con Flask
+# Task and User Story Management System
 
-Sistema completo de gestión de tareas que permite crear, asignar y gestionar tareas entre usuarios.
+A Flask-based web application for managing tasks and user stories with optional AI-assisted generation. The system supports user authentication, role-based access, and integration with a local LLM (Ollama) to generate user stories from natural language prompts and to derive tasks from those stories. The backend is structured in multiple modules (config, models, schemas, services) and can use either SQLite or MySQL as the database.
 
-## 📋 Versiones del Proyecto
+---
 
-Este proyecto incluye dos versiones:
+## Project Overview
 
-### 1. Versión Simplificada (API REST con JSON)
+This project implements a full-stack task and user-story management tool. Users register and log in; administrators can manage users and all tasks, while regular users see tasks assigned to them. The core workflow is: write a short prompt describing a feature, generate a structured user story via AI, then generate a set of tasks for that story. Data is validated with Pydantic schemas and persisted with SQLAlchemy. The UI is built with Jinja2 templates and Bootstrap 5.
 
-- **Archivo:** `app_simple.py`
-- **Almacenamiento:** Archivo JSON (`tasks.json`)
-- **Estructura:** Clases Task y TaskManager
-- **Ver:** `README_ESTRUCTURA.md` para detalles de cumplimiento de requisitos
+---
 
-### 2. Versión Completa (Con Interfaz Web)
+## Main Features
 
-- **Archivo:** `app.py`
-- **Almacenamiento:** Base de datos SQLite
-- **Características:** Interfaz web, autenticación, usuarios, dashboard
+- **Authentication and authorization**: Registration, login, logout; session handling with Flask-Login. First registered user is an administrator.
+- **User stories**: List all user stories; create new ones by submitting a text prompt. The app calls an LLM (Ollama) to produce a full user story (project, role, goal, reason, description, priority, story points, effort hours) and stores it in the database.
+- **Task generation from user stories**: For each user story, trigger AI-generated tasks (title, description, priority, effort, category, status) and store them linked to the story. View tasks per story on a dedicated page.
+- **Task management**: Create, edit, and delete tasks manually; change task status (pending, in progress, in review, completed). Optional fields include category, risk analysis, and mitigation.
+- **REST API for tasks**: CRUD endpoints for tasks (JSON) for integration with other tools or front ends.
+- **AI helpers for tasks**: Endpoints to generate task description, category, effort estimate, and risk audit using the same LLM service.
+- **Database flexibility**: Configured for MySQL (local or cloud, e.g. Azure) or SQLite via environment variables. Schema and migrations support existing tables.
 
-## Características
+---
 
-- ✅ Autenticación de usuarios (registro e inicio de sesión)
-- ✅ Gestión de usuarios (solo administradores)
-- ✅ Creación, edición y eliminación de tareas
-- ✅ Asignación de tareas a usuarios
-- ✅ Estados de tareas: Pendiente, En Progreso, En Revisión, Completada
-- ✅ Prioridades: Baja, Media, Alta, Bloqueante
-- ✅ Horas estimadas (effort_hours) - número decimal
-- ✅ Asignación por nombre de miembro del equipo (string)
-- ✅ Dashboard con estadísticas
-- ✅ Interfaz web moderna y responsive
-- ✅ **NUEVO:** Integración con IA usando Ollama
-  - Generación automática de descripciones
-  - Clasificación automática de categorías
-  - Estimación de esfuerzo con IA
-  - Análisis de riesgos y planes de mitigación
+## Tech Stack
 
-## Requisitos
+| Layer        | Technology                          |
+|-------------|--------------------------------------|
+| Backend     | Python 3, Flask 3                    |
+| ORM         | SQLAlchemy (Flask-SQLAlchemy)        |
+| Validation  | Pydantic v2                          |
+| Auth        | Flask-Login, Werkzeug (password hashing) |
+| Database    | SQLite (default) or MySQL (PyMySQL) |
+| Frontend    | Jinja2, Bootstrap 5, Font Awesome   |
+| AI          | Ollama (local LLM API)               |
+| Config      | python-dotenv, env-based config     |
+| Tests       | pytest, in-memory SQLite             |
 
-- Python 3.8 o superior
-- pip (gestor de paquetes de Python)
-- **Ollama** (para los endpoints de IA) - Ver `SETUP_OLLAMA.md` para instrucciones de instalación
+---
 
-## Instalación
+## Installation and Setup
 
-1. **Clonar o descargar el proyecto**
+### Prerequisites
 
-2. **Instalar las dependencias:**
+- Python 3.10 or higher
+- (Optional) Ollama installed and running locally if you want AI features
+- (Optional) MySQL server if you prefer MySQL over SQLite
 
-```bash
-pip install -r requirements.txt
-```
+### Steps
 
-3. **Instalar y configurar Ollama** (requerido para endpoints de IA):
-   - Ver `SETUP_OLLAMA.md` para instrucciones detalladas
-   - Resumen rápido:
-     ```bash
-     # Descargar e instalar Ollama desde https://ollama.ai
-     # Descargar un modelo (ejemplo):
-     ollama pull llama3.2
-     ```
+1. Clone or download the project and open a terminal in the project root.
 
-4. **Migrar la base de datos** (si ya tienes una base de datos existente):
+2. Create and activate a virtual environment:
+
    ```bash
-   python migrate_db.py
+   python -m venv venv
+   # Windows
+   venv\Scripts\activate
+   # Linux/macOS
+   source venv/bin/activate
    ```
 
-## Configuración
+3. Install dependencies:
 
-1. **Ejecutar la aplicación:**
+   ```bash
+   pip install -r requirements.txt
+   ```
+
+4. (Optional) Configure environment variables. Create a `.env` file in the project root if you need to override defaults:
+
+   - `DATABASE_URL` – Database connection string. If not set, the app uses SQLite and creates `tareas.db` in the project root.
+     - SQLite (default): no variable needed.
+     - MySQL: `DATABASE_URL=mysql+pymysql://user:password@host:3306/database_name`
+   - `SECRET_KEY` – Secret for session signing. Set a strong value in production.
+
+5. (Optional) If you use Ollama for AI, start Ollama and pull a model (e.g. `ollama pull gemma3:1b` or `llama3.2`). The app is configured to use a model name that you can change in `app.py` if needed.
+
+---
+
+## How to Run the Project
+
+From the project root with the virtual environment activated:
 
 ```bash
 python app.py
 ```
 
-2. **Acceder a la aplicación:**
-   - Abre tu navegador en: `http://localhost:5000`
-   - El primer usuario registrado será automáticamente administrador
+The server starts at `http://0.0.0.0:5000`. Open `http://localhost:5000` in a browser. On first run, the application creates the database tables if they do not exist. Register a user; the first user is an administrator. Then log in and use the dashboard, user stories, and task pages.
 
-## Uso
-
-### Registro e Inicio de Sesión
-
-1. **Registro:**
-
-   - Ve a la página de registro
-   - Completa el formulario con tu nombre, email y contraseña
-   - El primer usuario será administrador automáticamente
-
-2. **Inicio de Sesión:**
-   - Usa tu email y contraseña para iniciar sesión
-
-### Gestión de Tareas
-
-1. **Crear Tarea:**
-
-   - Haz clic en "Nueva Tarea" en el menú
-   - Completa el formulario:
-     - **title** (Título) - requerido
-     - **description** (Descripción) - texto largo opcional
-     - **priority** (Prioridad) - Baja, Media, Alta, Bloqueante
-     - **effort_hours** (Horas Estimadas) - número decimal opcional
-     - **status** (Estado) - Pendiente, En Progreso, En Revisión, Completada
-     - **assigned_to** (Asignar a) - nombre del miembro del equipo (string)
-
-2. **Editar Tarea:**
-
-   - Haz clic en el icono de editar en cualquier tarea
-   - Modifica los campos necesarios
-   - Guarda los cambios
-
-3. **Cambiar Estado:**
-
-   - Usa el selector de estado en cada tarjeta de tarea
-   - Los estados disponibles son: Pendiente, En Progreso, En Revisión, Completada
-
-4. **Eliminar Tarea:**
-   - Haz clic en el icono de eliminar
-   - Confirma la eliminación
-
-### Gestión de Usuarios (Solo Administradores)
-
-1. **Ver Usuarios:**
-
-   - Accede al menú "Usuarios"
-   - Verás una lista de todos los usuarios registrados
-
-2. **Crear Usuario:**
-   - Haz clic en "Nuevo Usuario"
-   - Completa el formulario
-   - Marca la casilla "Administrador" si deseas dar permisos de admin
-
-## Estructura del Proyecto
-
-```
-.
-├── app.py                 # Aplicación Flask principal
-├── requirements.txt       # Dependencias del proyecto
-├── tareas.db             # Base de datos SQLite (se crea automáticamente)
-├── templates/            # Plantillas HTML
-│   ├── base.html
-│   ├── login.html
-│   ├── register.html
-│   ├── dashboard.html
-│   ├── nueva_tarea.html
-│   ├── editar_tarea.html
-│   ├── usuarios.html
-│   └── nuevo_usuario.html
-└── static/               # Archivos estáticos
-    ├── css/
-    │   └── style.css
-    └── js/
-        └── main.js
-```
-
-## Modelos de Datos
-
-### Usuario
-
-- `id`: Identificador único
-- `nombre`: Nombre del usuario
-- `email`: Email único
-- `password_hash`: Contraseña encriptada
-- `es_admin`: Si es administrador
-- `fecha_creacion`: Fecha de registro
-
-### Tarea (Task)
-
-- `id`: Identificador único (primary key)
-- `title`: Título de la tarea
-- `description`: Texto largo que describe completamente la tarea
-- `priority`: Prioridad - Baja, Media, Alta, Bloqueante
-- `effort_hours`: Número decimal, horas estimadas para completar la tarea
-- `status`: Estado - Pendiente, En Progreso, En Revisión, Completada
-- `assigned_to`: String, persona del equipo a la que se asigna
-- `category`: Categoría de la tarea (Frontend, Backend, Testing, Infra, etc.) - **NUEVO**
-- `risk_analysis`: Análisis de riesgos de la tarea - **NUEVO**
-- `risk_mitigation`: Plan de mitigación de riesgos - **NUEVO**
-- `creador_id`: Usuario que creó la tarea
-- `fecha_creacion`: Fecha de creación
-
-## Seguridad
-
-- Las contraseñas se almacenan con hash usando Werkzeug
-- Autenticación basada en sesiones con Flask-Login
-- Protección CSRF (incluida en Flask)
-- Validación de permisos para acciones administrativas
-
-## API REST Endpoints
-
-La aplicación incluye endpoints REST API para la gestión de tareas. Todos los endpoints requieren autenticación (login).
-
-### Endpoints Disponibles
-
-#### 1. Crear una tarea
-
-**POST** `/tasks`
-
-**Body (JSON):**
-
-```json
-{
-  "title": "Título de la tarea",
-  "description": "Descripción detallada",
-  "priority": "media",
-  "effort_hours": 8.5,
-  "status": "pendiente",
-  "assigned_to": "Nombre del miembro del equipo"
-}
-```
-
-**Respuesta (201):**
-
-```json
-{
-  "id": 1,
-  "title": "Título de la tarea",
-  "description": "Descripción detallada",
-  "priority": "media",
-  "effort_hours": 8.5,
-  "status": "pendiente",
-  "assigned_to": "Nombre del miembro del equipo",
-  "fecha_creacion": "2024-01-01T12:00:00"
-}
-```
-
-#### 2. Leer todas las tareas
-
-**GET** `/tasks`
-
-**Respuesta (200):**
-
-```json
-{
-  "total": 2,
-  "tasks": [
-    {
-      "id": 1,
-      "title": "Tarea 1",
-      "description": "Descripción",
-      "priority": "media",
-      "effort_hours": 8.5,
-      "status": "pendiente",
-      "assigned_to": "Usuario",
-      "fecha_creacion": "2024-01-01T12:00:00"
-    }
-  ]
-}
-```
-
-**Nota:** Los administradores ven todas las tareas. Los usuarios regulares solo ven las tareas asignadas a ellos.
-
-#### 3. Leer una tarea específica
-
-**GET** `/tasks/<id>`
-
-**Respuesta (200):**
-
-```json
-{
-  "id": 1,
-  "title": "Título de la tarea",
-  "description": "Descripción detallada",
-  "priority": "media",
-  "effort_hours": 8.5,
-  "status": "pendiente",
-  "assigned_to": "Nombre del miembro del equipo",
-  "fecha_creacion": "2024-01-01T12:00:00"
-}
-```
-
-#### 4. Actualizar una tarea
-
-**PUT** `/tasks/<id>`
-
-**Body (JSON) - Campos opcionales:**
-
-```json
-{
-  "title": "Nuevo título",
-  "description": "Nueva descripción",
-  "priority": "alta",
-  "effort_hours": 10.0,
-  "status": "en_progreso",
-  "assigned_to": "Nuevo miembro"
-}
-```
-
-**Respuesta (200):** Devuelve la tarea actualizada en el mismo formato que GET.
-
-#### 5. Eliminar una tarea
-
-**DELETE** `/tasks/<id>`
-
-**Respuesta (200):**
-
-```json
-{
-  "message": "Tarea eliminada exitosamente",
-  "id": 1
-}
-```
-
-### Valores Válidos
-
-- **priority:** `baja`, `media`, `alta`, `bloqueante`
-- **status:** `pendiente`, `en_progreso`, `en_revision`, `completada`
-- **effort_hours:** Número decimal (ej: 8.5, 10.0)
-- **assigned_to:** String con el nombre del miembro del equipo (opcional)
-
-### Permisos
-
-- **Crear tarea:** Cualquier usuario autenticado
-- **Ver tareas:** Administradores ven todas, usuarios solo las asignadas a ellos
-- **Actualizar/Eliminar:** Solo administradores o el creador de la tarea
-
-### Ejemplo de Uso con cURL
+To run the test suite:
 
 ```bash
-# Crear una tarea
-curl -X POST http://localhost:5000/tasks \
-  -H "Content-Type: application/json" \
-  -H "Cookie: session=<tu-sesion>" \
-  -d '{
-    "title": "Nueva tarea",
-    "description": "Descripción",
-    "priority": "alta",
-    "effort_hours": 5.0,
-    "status": "pendiente",
-    "assigned_to": "Juan"
-  }'
-
-# Obtener todas las tareas
-curl -X GET http://localhost:5000/tasks \
-  -H "Cookie: session=<tu-sesion>"
-
-# Obtener una tarea específica
-curl -X GET http://localhost:5000/tasks/1 \
-  -H "Cookie: session=<tu-sesion>"
-
-# Actualizar una tarea
-curl -X PUT http://localhost:5000/tasks/1 \
-  -H "Content-Type: application/json" \
-  -H "Cookie: session=<tu-sesion>" \
-  -d '{
-    "status": "completada"
-  }'
-
-# Eliminar una tarea
-curl -X DELETE http://localhost:5000/tasks/1 \
-  -H "Cookie: session=<tu-sesion>"
+pytest tests/ -v
 ```
 
-## Endpoints de IA con Ollama
+Tests use an in-memory SQLite database (see `config.TestingConfig`) and do not modify your main database.
 
-El proyecto incluye endpoints de IA que utilizan Ollama para generar contenido automáticamente. **Ver `ENDPOINTS_IA.md` para documentación completa.**
+---
 
-### Endpoints Disponibles
+## Usage Example
 
-#### 1. POST /ai/tasks/describe
-Genera una descripción detallada para una tarea basándose en su título.
+1. Go to `http://localhost:5000` and register with name, email, and password. Log in.
+2. In the navigation, open **Historias de Usuario** (User Stories).
+3. In the form, enter a short prompt, for example: *"As a customer, I want to reset my password via email so that I can regain access to my account."*
+4. Click **Generar Historia de Usuario con IA**. After the request completes, a new user story appears in the list with project, role, goal, reason, description, priority, and estimates.
+5. On that story card, click **Generar Tareas**. The app calls the LLM to generate several tasks (e.g. backend endpoint, email sending, UI) and saves them. You are redirected to the story’s task list.
+6. From **Dashboard** or **Nueva Tarea** you can create or edit tasks manually, change status, and assign them to team members (by name).
 
-```bash
-curl -X POST http://localhost:5000/ai/tasks/describe \
-  -H "Content-Type: application/json" \
-  -H "Cookie: session=<tu-sesion>" \
-  -d '{
-    "title": "Implementar autenticación JWT",
-    "priority": "alta"
-  }'
+---
+
+## Project Structure
+
+```
+project_root/
+├── app.py              # Flask app, routes (auth, dashboard, tasks, user-stories, API, AI)
+├── config.py           # Config and TestingConfig; database URI from env
+├── extensions.py       # Flask-SQLAlchemy and Flask-Login instances
+├── models.py           # SQLAlchemy models: Usuario, UserStory, Task
+├── schemas.py          # Pydantic schemas: UserStorySchema, TaskSchema, list wrappers
+├── migrate_db.py      # Optional script to add columns/tables to an existing DB
+├── requirements.txt
+├── services/
+│   ├── __init__.py
+│   └── ai_service.py   # Ollama client; prompts for user stories, tasks, descriptions, etc.
+├── templates/          # Jinja2 HTML (base, login, register, dashboard, user-stories, tasks, …)
+├── static/
+│   ├── css/
+│   └── js/
+└── tests/
+    ├── conftest.py     # Pytest fixtures: app, client, usuario (test DB)
+    ├── test_schemas.py # Pydantic validation tests
+    └── test_app.py     # Flask route tests (auth, user-stories, tasks)
 ```
 
-#### 2. POST /ai/tasks/categorize
-Clasifica una tarea en una categoría (Frontend, Backend, Testing, etc.).
+---
 
-```bash
-curl -X POST http://localhost:5000/ai/tasks/categorize \
-  -H "Content-Type: application/json" \
-  -H "Cookie: session=<tu-sesion>" \
-  -d '{
-    "title": "Crear componente de login",
-    "description": "Implementar formulario de login"
-  }'
-```
+## Future Improvements
 
-#### 3. POST /ai/tasks/estimate
-Estima el esfuerzo en horas necesario para completar una tarea.
-
-```bash
-curl -X POST http://localhost:5000/ai/tasks/estimate \
-  -H "Content-Type: application/json" \
-  -H "Cookie: session=<tu-sesion>" \
-  -d '{
-    "title": "Implementar sistema de notificaciones",
-    "description": "Crear sistema de notificaciones push",
-    "category": "Backend"
-  }'
-```
-
-#### 4. POST /ai/tasks/audit
-Realiza un análisis de riesgos y genera un plan de mitigación.
-
-```bash
-curl -X POST http://localhost:5000/ai/tasks/audit \
-  -H "Content-Type: application/json" \
-  -H "Cookie: session=<tu-sesion>" \
-  -d '{
-    "title": "Migrar base de datos a PostgreSQL",
-    "description": "Migrar datos de SQLite a PostgreSQL",
-    "category": "Database",
-    "priority": "alta",
-    "effort_hours": 16.0
-  }'
-```
-
-### Requisitos para Endpoints de IA
-
-- Ollama debe estar instalado y corriendo (ver `SETUP_OLLAMA.md`)
-- Un modelo debe estar descargado (ej: `ollama pull llama3.2`)
-- La API de Ollama debe estar disponible en `http://localhost:11434`
-
-## Notas
-
-- La base de datos SQLite se crea automáticamente al ejecutar la aplicación por primera vez
-- Si ya tienes una base de datos, ejecuta `python migrate_db.py` para agregar los nuevos campos
-- En producción, cambia la `SECRET_KEY` en `app.py`
-- Considera usar PostgreSQL o MySQL para producción
-- El primer usuario registrado será automáticamente administrador
-- Los endpoints API requieren autenticación mediante sesión de Flask-Login
-- Los endpoints de IA requieren que Ollama esté corriendo (ver `SETUP_OLLAMA.md`)
-- Para más información sobre los endpoints de IA, consulta `ENDPOINTS_IA.md`
-
-## Licencia
-
-Este proyecto es de código abierto y está disponible para uso educativo.
+- Replace deprecated patterns (e.g. Pydantic `Config` class with `ConfigDict`; SQLAlchemy `Query.get` with `Session.get`) to align with current library versions.
+- Add rate limiting and CSRF protection for production.
+- Use environment-specific config (development, staging, production) and secure `SECRET_KEY` and database credentials.
+- Extend test coverage to API endpoints and AI service mocking.
+- Add logging, health-check endpoint, and optional Docker/Compose setup for consistent deployment.
+- Support additional LLM providers (e.g. OpenAI, Azure) behind a common interface.

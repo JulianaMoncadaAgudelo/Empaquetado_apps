@@ -1,0 +1,97 @@
+{% extends "base.html" %}
+
+{% block title %}Tareas - {{ user_story.project }}{% endblock %}
+
+{% block content %}
+<div class="container py-4">
+    <div class="mb-4">
+        <a href="{{ url_for('user_stories') }}" class="btn btn-outline-secondary btn-sm mb-2">
+            <i class="fas fa-arrow-left me-1"></i>Volver a Historias de Usuario
+        </a>
+        <h1 class="h2"><i class="fas fa-tasks me-2"></i>Tareas de la Historia de Usuario</h1>
+    </div>
+
+    <!-- Información de la historia de usuario (Bootstrap card) -->
+    <div class="card shadow-sm mb-4">
+        <div class="card-header d-flex justify-content-between align-items-center">
+            <h2 class="h5 mb-0">{{ user_story.project }}</h2>
+            <span
+                class="badge bg-{% if user_story.priority == 'alta' or user_story.priority == 'bloqueante' %}danger{% elif user_story.priority == 'media' %}warning{% else %}secondary{% endif %}">{{
+                user_story.priority|upper }}</span>
+        </div>
+        <div class="card-body">
+            <div class="bg-light rounded p-3 mb-3">
+                <p class="mb-1"><strong>Como</strong> <em>{{ user_story.role }}</em>,</p>
+                <p class="mb-1"><strong>quiero</strong> {{ user_story.goal }}</p>
+                <p class="mb-0"><strong>para</strong> {{ user_story.reason }}</p>
+            </div>
+            <h4 class="h6">Descripción</h4>
+            <p class="text-muted">{{ user_story.description }}</p>
+            <div class="d-flex flex-wrap gap-3 small text-muted">
+                <span><i class="fas fa-star me-1"></i><strong>Puntos:</strong> {{ user_story.story_points or 'N/A'
+                    }}</span>
+                <span><i class="fas fa-clock me-1"></i><strong>Esfuerzo:</strong> {{ user_story.effort_hours or 'N/A' }}
+                    h</span>
+                <span><i class="fas fa-calendar me-1"></i><strong>Creada:</strong> {{
+                    user_story.created_at.strftime('%d/%m/%Y %H:%M') }}</span>
+            </div>
+        </div>
+        <div class="card-footer bg-white">
+            <form method="POST" action="{{ url_for('generate_tasks_from_user_story', user_story_id=user_story.id) }}"
+                class="d-inline">
+                <button type="submit" class="btn btn-primary btn-sm"><i class="fas fa-magic me-1"></i>Generar Nuevas
+                    Tareas con IA</button>
+            </form>
+        </div>
+    </div>
+
+    <!-- Listado de tareas (Bootstrap) -->
+    <h2 class="h5 mb-3"><i class="fas fa-list me-2"></i>Tareas Generadas ({{ tareas|length }})</h2>
+    {% if tareas %}
+    <div class="row g-3">
+        {% for tarea in tareas %}
+        <div class="col-12 col-md-6 col-lg-4">
+            <div class="card h-100 shadow-sm">
+                <div class="card-header d-flex justify-content-between align-items-start">
+                    <h3 class="h6 mb-0 flex-grow-1 me-2">{{ tarea.title }}</h3>
+                    <div class="d-flex flex-column gap-1">
+                        <span
+                            class="badge bg-{% if tarea.priority == 'alta' or tarea.priority == 'bloqueante' %}danger{% elif tarea.priority == 'media' %}warning{% else %}secondary{% endif %}">{{
+                            tarea.priority|upper }}</span>
+                        <span class="badge bg-light text-dark border">{{ tarea.status|replace('_', ' ')|title }}</span>
+                    </div>
+                </div>
+                <div class="card-body">
+                    {% if tarea.description %}
+                    <p class="small text-muted">{{ tarea.description[:150] }}{% if tarea.description|length > 150
+                        %}...{% endif %}</p>
+                    {% endif %}
+                    <div class="d-flex flex-wrap gap-2 small text-muted">
+                        {% if tarea.category %}<span><i class="fas fa-tag me-1"></i>{{ tarea.category }}</span>{% endif
+                        %}
+                        {% if tarea.effort_hours %}<span><i class="fas fa-clock me-1"></i>{{ tarea.effort_hours }}
+                            h</span>{% endif %}
+                        {% if tarea.assigned_to %}<span><i class="fas fa-user me-1"></i>{{ tarea.assigned_to }}</span>{%
+                        endif %}
+                        <span><i class="fas fa-calendar me-1"></i>{{ tarea.created_at.strftime('%d/%m/%Y') }}</span>
+                    </div>
+                </div>
+                <div class="card-footer bg-white border-0 pt-0">
+                    <a href="{{ url_for('editar_tarea', task_id=tarea.id) }}" class="btn btn-outline-primary btn-sm"><i
+                            class="fas fa-edit me-1"></i>Editar</a>
+                </div>
+            </div>
+        </div>
+        {% endfor %}
+    </div>
+    {% else %}
+    <div class="card">
+        <div class="card-body text-center text-muted py-5">
+            <i class="fas fa-inbox fa-3x mb-3 opacity-50"></i>
+            <p>No hay tareas generadas para esta historia de usuario aún.</p>
+            <p class="small mb-0">Haz clic en "Generar Nuevas Tareas con IA" para crearlas automáticamente.</p>
+        </div>
+    </div>
+    {% endif %}
+</div>
+{% endblock %}

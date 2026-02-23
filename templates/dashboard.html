@@ -77,16 +77,22 @@
                     <h3>{{ tarea.title }}</h3>
                     <div class="tarea-actions">
                         <select class="estado-select" data-tarea-id="{{ tarea.id }}" onchange="cambiarEstado(this)">
-                            <option value="pendiente" {% if tarea.status == 'pendiente' %}selected{% endif %}>Pendiente</option>
-                            <option value="en_progreso" {% if tarea.status == 'en_progreso' %}selected{% endif %}>En Progreso</option>
-                            <option value="en_revision" {% if tarea.status == 'en_revision' %}selected{% endif %}>En Revisión</option>
-                            <option value="completada" {% if tarea.status == 'completada' %}selected{% endif %}>Completada</option>
+                            <option value="pendiente" {% if tarea.status=='pendiente' %}selected{% endif %}>Pendiente
+                            </option>
+                            <option value="en_progreso" {% if tarea.status=='en_progreso' %}selected{% endif %}>En
+                                Progreso</option>
+                            <option value="en_revision" {% if tarea.status=='en_revision' %}selected{% endif %}>En
+                                Revisión</option>
+                            <option value="completada" {% if tarea.status=='completada' %}selected{% endif %}>Completada
+                            </option>
                         </select>
-                        <a href="{{ url_for('editar_tarea', tarea_id=tarea.id) }}" class="btn-icon" title="Editar">
+                        <a href="{{ url_for('editar_tarea', task_id=tarea.id) }}" class="btn-icon" title="Editar">
                             <i class="fas fa-edit"></i>
                         </a>
                         {% if current_user.es_admin or tarea.creador_id == current_user.id %}
-                        <form method="POST" action="{{ url_for('eliminar_tarea', tarea_id=tarea.id) }}" style="display: inline;" onsubmit="return confirm('¿Estás seguro de eliminar esta tarea?');">
+                        <form method="POST" action="{{ url_for('eliminar_tarea', task_id=tarea.id) }}"
+                            style="display: inline;"
+                            onsubmit="return confirm('¿Estás seguro de eliminar esta tarea?');">
                             <button type="submit" class="btn-icon btn-danger" title="Eliminar">
                                 <i class="fas fa-trash"></i>
                             </button>
@@ -120,8 +126,9 @@
                         {% else %}
                         <p><i class="fas fa-user-slash"></i> Sin asignar</p>
                         {% endif %}
-                        
-                        <p><i class="fas fa-calendar"></i> Creada: <strong>{{ tarea.fecha_creacion.strftime('%d/%m/%Y') }}</strong></p>
+
+                        <p><i class="fas fa-calendar"></i> Creada: <strong>{{ tarea.fecha_creacion.strftime('%d/%m/%Y')
+                                }}</strong></p>
                     </div>
                 </div>
             </div>
@@ -143,30 +150,29 @@
 
 {% block scripts %}
 <script>
-function cambiarEstado(select) {
-    const tareaId = select.dataset.tareaId;
-    const nuevoStatus = select.value;
-    
-    fetch(`/tareas/${tareaId}/cambiar_estado`, {
-        method: 'POST',
-        headers: {
-            'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({ status: nuevoStatus })
-    })
-    .then(response => response.json())
-    .then(data => {
-        if (data.success) {
-            location.reload();
-        } else {
-            alert('Error al cambiar el estado');
-        }
-    })
-    .catch(error => {
-        console.error('Error:', error);
-        alert('Error al cambiar el estado');
-    });
-}
+    function cambiarEstado(select) {
+        const tareaId = select.dataset.tareaId;
+        const nuevoStatus = select.value;
+
+        fetch(`/tareas/${tareaId}/cambiar_estado`, {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+            },
+            body: JSON.stringify({ status: nuevoStatus })
+        })
+            .then(response => response.json())
+            .then(data => {
+                if (data.success) {
+                    location.reload();
+                } else {
+                    alert('Error al cambiar el estado');
+                }
+            })
+            .catch(error => {
+                console.error('Error:', error);
+                alert('Error al cambiar el estado');
+            });
+    }
 </script>
 {% endblock %}
-

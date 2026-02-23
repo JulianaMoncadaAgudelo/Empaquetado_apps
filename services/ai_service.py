@@ -5,6 +5,7 @@ Servicio de IA para interactuar con Ollama y generar contenido para tareas.
 import requests
 from typing import Optional
 import re
+import json
 
 
 class AIService:
@@ -226,4 +227,114 @@ Responde SOLO con el plan de mitigación, sin texto adicional."""
             return self._generate(prompt)
         except Exception as e:
             raise Exception(f"Error al generar plan de mitigación: {str(e)}")
+    
+    def generate_user_story(self, prompt: str) -> dict:
+        """
+        Genera una historia de usuario completa desde un prompt.
+        
+        Args:
+            prompt: Descripción o prompt del usuario para generar la historia
+            
+        Returns:
+            dict: Diccionario con los campos de la historia de usuario
+        """
+        prompt_text = f"""Genera una historia de usuario completa en formato JSON basándote en el siguiente prompt del usuario:
+
+{prompt}
+
+La historia de usuario debe seguir el formato estándar:
+- Como [rol], quiero [objetivo] para [razón]
+
+Debes generar un JSON con los siguientes campos:
+- project: nombre del proyecto (string)
+- role: rol del usuario (string, ej: "Desarrollador", "Usuario final", "Administrador")
+- goal: objetivo de la historia (string, debe empezar con "quiero" o "necesito")
+- reason: razón o beneficio (string, debe empezar con "para" o "con el fin de")
+- description: descripción detallada y completa de la historia de usuario (texto largo)
+- priority: prioridad entre "baja", "media", "alta", "bloqueante" (string)
+- story_points: puntos de historia estimados entre 1 y 8 (número entero)
+- effort_hours: horas estimadas para completar (número decimal)
+
+Responde SOLO con el JSON, sin texto adicional ni markdown. El formato debe ser:
+{{
+  "project": "...",
+  "role": "...",
+  "goal": "...",
+  "reason": "...",
+  "description": "...",
+  "priority": "...",
+  "story_points": ...,
+  "effort_hours": ...
+}}"""
+
+        try:
+            response_text = self._generate(prompt_text)
+            # Intentar extraer JSON de la respuesta
+            # Buscar el JSON entre llaves
+            json_match = re.search(r'\{.*\}', response_text, re.DOTALL)
+            if json_match:
+                json_str = json_match.group(0)
+                return json.loads(json_str)
+            else:
+                # Si no encuentra JSON, intentar parsear toda la respuesta
+                return json.loads(response_text)
+        except Exception as e:
+            raise Exception(f"Error al generar historia de usuario: {str(e)}")
+    
+    def generate_tasks_from_user_story(self, user_story: dict) -> list[dict]:
+        """
+        Genera múltiples tareas desde una historia de usuario.
+        
+        Args:
+            user_story: Diccionario con los datos de la historia de usuario
+            
+        Returns:
+            list[dict]: Lista de diccionarios con las tareas generadas
+        """
+        prompt_text = f"""Genera una lista de tareas técnicas para implementar la siguiente historia de usuario:
+
+Proyecto: {user_story.get('project', 'N/A')}
+Rol: {user_story.get('role', 'N/A')}
+Objetivo: {user_story.get('goal', 'N/A')}
+Razón: {user_story.get('reason', 'N/A')}
+Descripción: {user_story.get('description', 'N/A')}
+Prioridad: {user_story.get('priority', 'media')}
+Puntos de historia: {user_story.get('story_points', 'N/A')}
+
+Debes generar un JSON array con tareas. Cada tarea debe tener:
+- title: título descriptivo de la tarea (string)
+- description: descripción detallada de qué hacer (texto largo)
+- priority: prioridad entre "baja", "media", "alta", "bloqueante" (string)
+- effort_hours: horas estimadas (número decimal)
+- category: categoría entre "Frontend", "Backend", "Testing", "Infra", "DevOps", "Database", "API", "UI/UX", "Security", "Documentation", "Other" (string)
+- status: siempre "pendiente" (string)
+
+Genera entre 3 y 8 tareas que cubran todos los aspectos necesarios para implementar esta historia de usuario.
+Las tareas deben ser específicas, técnicas y accionables.
+
+Responde SOLO con el JSON array, sin texto adicional ni markdown. El formato debe ser:
+[
+  {{
+    "title": "...",
+    "description": "...",
+    "priority": "...",
+    "effort_hours": ...,
+    "category": "...",
+    "status": "pendiente"
+  }},
+  ...
+]"""
+
+        try:
+            response_text = self._generate(prompt_text)
+            # Intentar extraer JSON array de la respuesta
+            json_match = re.search(r'\[.*\]', response_text, re.DOTALL)
+            if json_match:
+                json_str = json_match.group(0)
+                return json.loads(json_str)
+            else:
+                # Si no encuentra JSON, intentar parsear toda la respuesta
+                return json.loads(response_text)
+        except Exception as e:
+            raise Exception(f"Error al generar tareas desde historia de usuario: {str(e)}")
 

@@ -1,9 +1,9 @@
 """
-Script de migración para agregar los nuevos campos al modelo Tarea.
+Script de migración para agregar los nuevos campos al modelo Tarea y crear la tabla UserStory.
 Ejecuta este script una vez para actualizar la base de datos existente.
 """
 
-from app import app, db, Tarea
+from app import app, db
 from sqlalchemy import text
 
 def migrate_database():
@@ -46,6 +46,22 @@ def migrate_database():
                 print("[OK] Columna 'risk_mitigation' agregada")
             else:
                 print("[OK] Columna 'risk_mitigation' ya existe")
+            
+            # Agregar columna user_story_id si no existe
+            if 'user_story_id' not in columns:
+                print("Agregando columna 'user_story_id'...")
+                db.session.execute(text("ALTER TABLE tarea ADD COLUMN user_story_id INTEGER"))
+                print("[OK] Columna 'user_story_id' agregada")
+            else:
+                print("[OK] Columna 'user_story_id' ya existe")
+            
+            # Crear tabla user_story si no existe
+            if 'user_story' not in tables:
+                print("\nCreando tabla 'user_story'...")
+                db.create_all()
+                print("[OK] Tabla 'user_story' creada")
+            else:
+                print("[OK] Tabla 'user_story' ya existe")
             
             db.session.commit()
             print("\n[OK] Migracion completada exitosamente")
