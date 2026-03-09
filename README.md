@@ -1,6 +1,6 @@
 # Task and User Story Management System
 
-A Flask-based web application for managing tasks and user stories with optional AI-assisted generation. The system supports user authentication, role-based access, and integration with a local LLM (Ollama) to generate user stories from natural language prompts and to derive tasks from those stories. The backend is structured in multiple modules (config, models, schemas, services) and can use either SQLite or MySQL as the database.
+A Flask-based web application for managing tasks and user stories with optional AI-assisted generation. La aplicación responde con un mensaje de bienvenida en la raíz (`/`), está contenerizada con Docker y configurada con pipeline de integración continua (GitHub Actions). The system supports user authentication, role-based access, and integration with a local LLM (Ollama) to generate user stories from natural language prompts and to derive tasks from those stories. The backend is structured in multiple modules (config, models, schemas, services) and can use either SQLite or MySQL as the database.
 
 ---
 
@@ -108,21 +108,67 @@ Tests use an in-memory SQLite database (see `config.TestingConfig`) and do not m
 
 ---
 
+## Docker
+
+### Construir la imagen
+
+```bash
+docker build -t tareas-flask-app .
+```
+
+### Ejecutar el contenedor
+
+```bash
+docker run -p 5000:5000 tareas-flask-app
+```
+
+Abre `http://localhost:5000` en el navegador. La aplicación usa SQLite por defecto; los datos se guardan dentro del contenedor.
+
+---
+
+## Integración continua (GitHub Actions)
+
+El proyecto incluye un pipeline de CI en `.github/workflows/docker-publish.yml` que:
+
+1. **Descarga el código** desde el repositorio.
+2. **Ejecuta pruebas** con pytest (en el entorno CI y dentro del contenedor).
+3. **Construye la imagen Docker** a partir del Dockerfile para verificar que el contenedor se genera correctamente.
+4. **Subida a Docker Hub** (opcional): preparado para cuando tengas credenciales; por defecto no se ejecuta.
+
+El pipeline funciona sin configuración adicional. Se ejecuta en cada push a las ramas `main`, `master` o `parte2`. También puedes lanzarlo manualmente desde **Actions** → **Docker Build and Test** → **Run workflow**.
+
+### Activar la subida a Docker Hub (opcional)
+
+Cuando tengas cuenta y token de Docker Hub:
+
+1. **Settings** → **Secrets and variables** → **Actions**
+2. **Variables**: crea `DOCKER_PUSH_ENABLED` = `true`
+3. **Secrets**: añade `DOCKERHUB_USERNAME` y `DOCKERHUB_TOKEN`
+
+Con esto, el pipeline comenzará a subir la imagen a Docker Hub en cada ejecución.
+
+---
+
 ## Project Structure
 
 ```
 project_root/
 ├── app.py              # Flask app, routes (auth, dashboard, tasks, user-stories, API, AI)
 ├── config.py           # Config and TestingConfig; database URI from env
+├── Dockerfile          # Imagen Docker para la aplicación
+├── .dockerignore       # Archivos excluidos del build
 ├── extensions.py       # Flask-SQLAlchemy and Flask-Login instances
 ├── models.py           # SQLAlchemy models: Usuario, UserStory, Task
 ├── schemas.py          # Pydantic schemas: UserStorySchema, TaskSchema, list wrappers
 ├── migrate_db.py      # Optional script to add columns/tables to an existing DB
 ├── requirements.txt
+├── .github/
+│   └── workflows/
+│       └── docker-publish.yml   # Pipeline CI: tests y build de imagen Docker
 ├── services/
 │   ├── __init__.py
 │   └── ai_service.py   # Ollama client; prompts for user stories, tasks, descriptions, etc.
-├── templates/          # Jinja2 HTML (base, login, register, dashboard, user-stories, tasks, …)
+├── templates/          # Jinja2 HTML (index/bienvenida, base, login, register, dashboard, user-stories, tasks, …)
 ├── static/
 │   ├── css/
 │   └── js/
@@ -140,5 +186,5 @@ project_root/
 - Add rate limiting and CSRF protection for production.
 - Use environment-specific config (development, staging, production) and secure `SECRET_KEY` and database credentials.
 - Extend test coverage to API endpoints and AI service mocking.
-- Add logging, health-check endpoint, and optional Docker/Compose setup for consistent deployment.
+- Add logging, health-check endpoint, and Docker Compose para entornos multicontenedor.
 - Support additional LLM providers (e.g. OpenAI, Azure) behind a common interface.

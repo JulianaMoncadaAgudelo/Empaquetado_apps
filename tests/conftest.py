@@ -44,3 +44,4 @@ def usuario(app):
         db.session.commit()
         db.session.refresh(u)
         return u
+

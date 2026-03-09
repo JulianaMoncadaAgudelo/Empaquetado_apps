@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% block title %}Bienvenido - Sistema de Tareas{% endblock %}
+
+{% block content %}
+<div class="container py-5">
+    <div class="row justify-content-center">
+        <div class="col-md-8 text-center">
+            <div class="welcome-card p-5 rounded-4 shadow">
+                <i class="fas fa-tasks fa-4x text-primary mb-4"></i>
+                <h1 class="display-5 fw-bold mb-3">¡Bienvenido!</h1>
+                <p class="lead text-muted mb-4">
+                    Sistema de gestión de tareas e historias de usuario con asistencia de IA.
+                    Gestiona tus proyectos, crea historias de usuario y deriva tareas automáticamente.
+                </p>
+                <div class="d-flex gap-3 justify-content-center flex-wrap">
+                    <a href="{{ url_for('login') }}" class="btn btn-primary btn-lg">
+                        <i class="fas fa-sign-in-alt me-2"></i>Iniciar sesión
+                    </a>
+                    <a href="{{ url_for('register') }}" class="btn btn-outline-primary btn-lg">
+                        <i class="fas fa-user-plus me-2"></i>Registrarse
+                    </a>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

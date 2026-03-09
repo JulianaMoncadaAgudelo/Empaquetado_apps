@@ -63,3 +63,4 @@ class Task(db.Model):
     created_at = db.Column('fecha_creacion', db.DateTime, default=datetime.utcnow)
 
     creador = db.relationship('Usuario', foreign_keys=[creador_id], backref='tareas_creadas')
+

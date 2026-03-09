@@ -5,11 +5,11 @@ Usa fixtures app, client y usuario definidos en conftest.py.
 import pytest
 
 
-def test_index_redirects_to_login_when_not_authenticated(client):
-    """GET / redirige a login si no hay sesión."""
-    r = client.get("/", follow_redirects=False)
-    assert r.status_code in (302, 303)
-    assert "/login" in r.location or r.location.endswith("login")
+def test_index_returns_welcome_when_not_authenticated(client):
+    """GET / devuelve 200 con mensaje de saludo cuando no hay sesión."""
+    r = client.get("/")
+    assert r.status_code == 200
+    assert b"Bienvenido" in r.data or b"bienvenido" in r.data.lower()
 
 
 def test_login_page_returns_200(client):
@@ -63,3 +63,4 @@ def test_generate_tasks_requires_login(client):
     """POST /user-stories/1/generate-tasks requiere autenticación."""
     r = client.post("/user-stories/1/generate-tasks", follow_redirects=False)
     assert r.status_code in (302, 303)
+

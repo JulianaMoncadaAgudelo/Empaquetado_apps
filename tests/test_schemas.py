@@ -122,3 +122,4 @@ class TestTaskSchemas:
         )
         assert schemas.total == 1
         assert len(schemas.tasks) == 1
+
