@@ -1,0 +1,42 @@
+# Entorno local: aplicación Flask + MySQL (entregable 5).
+# Uso: copia .env.example a .env, ajusta valores y ejecuta:
+#   docker compose up --build
+
+services:
+  db:
+    image: mysql:8.0
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-rootsecret}
+      MYSQL_DATABASE: ${MYSQL_DATABASE:-tareas}
+      MYSQL_USER: ${MYSQL_USER:-tareas}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:-tareas_secret}
+    ports:
+      - "${MYSQL_PORT_PUBLISH:-3307}:3306"
+    volumes:
+      - mysql_data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+      start_period: 15s
+
+  web:
+    build: .
+    restart: unless-stopped
+    ports:
+      - "${APP_PORT:-5000}:5000"
+    environment:
+      DATABASE_URL: mysql+pymysql://${MYSQL_USER:-tareas}:${MYSQL_PASSWORD:-tareas_secret}@db:3306/${MYSQL_DATABASE:-tareas}
+      SECRET_KEY: ${SECRET_KEY:-cambia-esta-clave-en-produccion}
+      FLASK_DEBUG: ${FLASK_DEBUG:-false}
+      WAIT_FOR_MYSQL: "1"
+      MYSQL_HOST: db
+      MYSQL_PORT: "3306"
+    depends_on:
+      db:
+        condition: service_healthy
+
+volumes:
+  mysql_data:

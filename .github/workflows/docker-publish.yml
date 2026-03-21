@@ -1,9 +1,18 @@
-name: Docker Build and Test
+# CI: pytest → build Docker → tests en contenedor
+# Opcional (variables del repositorio): push a Azure Container Registry y despliegue en Container Apps
+name: CI/CD Docker y Azure
 
 on:
   push:
     branches: [main, master, parte2]
   workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  IMAGE_NAME: tareas-flask-app
+  IMAGE_LOCAL: tareas-flask-app:latest
 
 jobs:
   test:
@@ -25,7 +34,7 @@ jobs:
         run: pytest tests/ -v
 
   build:
-    name: Construir imagen Docker
+    name: Imagen Docker y publicación
     runs-on: ubuntu-latest
     needs: test
     steps:
@@ -33,14 +42,12 @@ jobs:
         uses: actions/checkout@v4
 
       - name: Construir imagen Docker
-        run: docker build -t tareas-flask-app:latest .
+        run: docker build -t ${{ env.IMAGE_LOCAL }} .
 
       - name: Ejecutar pruebas dentro del contenedor
-        run: docker run --rm tareas-flask-app python -m pytest tests/ -v
+        run: docker run --rm ${{ env.IMAGE_LOCAL }} python -m pytest tests/ -v
 
-      # Push a Docker Hub (opcional): para activar, añade en Settings → Actions → Variables:
-      #   DOCKER_PUSH_ENABLED = true
-      # y en Secrets: DOCKERHUB_USERNAME, DOCKERHUB_TOKEN
+      # --- Docker Hub (opcional, legacy) ---
       - name: Iniciar sesión en Docker Hub
         if: vars.DOCKER_PUSH_ENABLED == 'true'
         uses: docker/login-action@v3
@@ -51,5 +58,54 @@ jobs:
       - name: Etiquetar y subir imagen a Docker Hub
         if: vars.DOCKER_PUSH_ENABLED == 'true'
         run: |
-          docker tag tareas-flask-app:latest ${{ secrets.DOCKERHUB_USERNAME }}/tareas-flask-app:latest
-          docker push ${{ secrets.DOCKERHUB_USERNAME }}/tareas-flask-app:latest
+          docker tag ${{ env.IMAGE_LOCAL }} ${{ secrets.DOCKERHUB_USERNAME }}/${{ env.IMAGE_NAME }}:latest
+          docker push ${{ secrets.DOCKERHUB_USERNAME }}/${{ env.IMAGE_NAME }}:latest
+
+      # --- Azure Container Registry ---
+      - name: Iniciar sesión en Azure
+        if: vars.ACR_PUSH_ENABLED == 'true'
+        uses: azure/login@v2
+        with:
+          client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+          client-secret: ${{ secrets.AZURE_CLIENT_SECRET }}
+
+      - name: Subir imagen a Azure Container Registry
+        if: vars.ACR_PUSH_ENABLED == 'true'
+        run: |
+          set -e
+          ACR_NAME="${{ vars.ACR_NAME }}"
+          if [ -z "$ACR_NAME" ]; then
+            echo "::error::Define la variable del repositorio ACR_NAME (nombre del registro, sin .azurecr.io)"
+            exit 1
+          fi
+          az acr login --name "$ACR_NAME"
+          REGISTRY="${ACR_NAME}.azurecr.io"
+          TAG_SHA="${GITHUB_SHA:0:7}"
+          docker tag ${{ env.IMAGE_LOCAL }} "${REGISTRY}/${{ env.IMAGE_NAME }}:latest"
+          docker tag ${{ env.IMAGE_LOCAL }} "${REGISTRY}/${{ env.IMAGE_NAME }}:${TAG_SHA}"
+          docker push "${REGISTRY}/${{ env.IMAGE_NAME }}:latest"
+          docker push "${REGISTRY}/${{ env.IMAGE_NAME }}:${TAG_SHA}"
+          echo "REGISTRY=${REGISTRY}" >> "$GITHUB_ENV"
+          echo "IMAGE_TAG=${TAG_SHA}" >> "$GITHUB_ENV"
+
+      # --- Azure Container Apps (requiere ACR_PUSH_ENABLED en el mismo job) ---
+      - name: Desplegar en Azure Container Apps
+        if: ${{ vars.ACR_PUSH_ENABLED == 'true' && vars.CONTAINER_APP_DEPLOY_ENABLED == 'true' }}
+        run: |
+          set -e
+          APP_NAME="${{ vars.CONTAINER_APP_NAME }}"
+          RG="${{ vars.AZURE_RESOURCE_GROUP }}"
+          ACR_NAME="${{ vars.ACR_NAME }}"
+          TAG_SHA="${GITHUB_SHA:0:7}"
+          if [ -z "$APP_NAME" ] || [ -z "$RG" ]; then
+            echo "::error::Define CONTAINER_APP_NAME y AZURE_RESOURCE_GROUP en Variables del repositorio"
+            exit 1
+          fi
+          az extension add --name containerapp --upgrade 2>/dev/null || true
+          IMAGE="${ACR_NAME}.azurecr.io/${{ env.IMAGE_NAME }}:${TAG_SHA}"
+          az containerapp update \
+            --name "$APP_NAME" \
+            --resource-group "$RG" \
+            --image "$IMAGE"

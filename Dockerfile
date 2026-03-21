@@ -11,8 +11,10 @@ RUN pip install --no-cache-dir -r requirements.txt
 # Copiar el código de la aplicación
 COPY . .
 
+RUN chmod +x docker-entrypoint.sh
+
 # Exponer el puerto 5000 para Flask
 EXPOSE 5000
 
-# Comando para ejecutar la aplicación
+ENTRYPOINT ["./docker-entrypoint.sh"]
 CMD ["python", "app.py"]

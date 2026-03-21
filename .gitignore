@@ -31,6 +31,9 @@ venv.bak/
 instance/
 .webassets-cache
 
+# Pytest
+.pytest_cache/
+
 # Database
 *.db
 *.sqlite
@@ -62,3 +65,6 @@ desktop.ini
 
 # Entregables (documentos)
 *.docx
+
+# Credenciales de entidad de servicio (Azure / GitHub Actions)
+azure/sp-github-actions.json

@@ -1,5 +1,8 @@
+import os
+
 from flask import Flask, render_template, request, redirect, url_for, flash, jsonify
 from flask_login import login_user, login_required, logout_user, current_user
+from sqlalchemy import text
 from datetime import datetime
 from decimal import Decimal
 
@@ -19,6 +22,16 @@ login_manager.login_message = 'Por favor, inicia sesión para acceder a esta pá
 
 # Inicializar servicio de IA (gemma3:1b o llama3.2 según disponibilidad)
 ai_service = AIService(model="gemma3:1b")
+
+
+@app.route("/health")
+def health():
+    """Comprobación de disponibilidad y conexión a la base de datos (monitorización / despliegues)."""
+    try:
+        db.session.execute(text("SELECT 1"))
+        return jsonify(status="ok", database="connected"), 200
+    except Exception as e:
+        return jsonify(status="error", database="unavailable", detail=str(e)), 503
 
 
 @login_manager.user_loader
@@ -726,5 +739,6 @@ def init_db():
 
 if __name__ == '__main__':
     init_db()
-    app.run(debug=True, host='0.0.0.0', port=5000)
+    debug = os.environ.get("FLASK_DEBUG", "true").lower() in ("1", "true", "yes")
+    app.run(debug=debug, host='0.0.0.0', port=5000)
 

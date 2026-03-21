@@ -5,6 +5,15 @@ Usa fixtures app, client y usuario definidos en conftest.py.
 import pytest
 
 
+def test_health_returns_ok_and_database_connected(client):
+    """GET /health devuelve 200 y confirma conexión a la BD de pruebas."""
+    r = client.get("/health")
+    assert r.status_code == 200
+    data = r.get_json()
+    assert data.get("status") == "ok"
+    assert data.get("database") == "connected"
+
+
 def test_index_returns_welcome_when_not_authenticated(client):
     """GET / devuelve 200 con mensaje de saludo cuando no hay sesión."""
     r = client.get("/")
